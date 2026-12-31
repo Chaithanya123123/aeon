@@ -4,8 +4,6 @@ __maintainer__ = ["SebastianSchmidl"]
 __all__ = ["DWT_MLEAD"]
 
 import warnings
-from collections.abc import Iterable
-from typing import Any
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
@@ -21,13 +19,6 @@ def _pad_series(x: np.ndarray) -> tuple[np.ndarray, int, int]:
     exp = np.ceil(np.log2(n))
     m = int(np.power(2, exp))
     return np.pad(x, (0, m - n), mode="wrap"), n, m
-
-
-def _combine_alternating(xs: list[Any], ys: list[Any]) -> Iterable[Any]:
-    """Combine two lists by alternating their elements."""
-    for x, y in zip(xs, ys):
-        yield x
-        yield y
 
 
 class DWT_MLEAD(BaseSeriesAnomalyDetector):
@@ -136,7 +127,7 @@ class DWT_MLEAD(BaseSeriesAnomalyDetector):
             )
 
         # perform multilevel DWT and capture coefficients
-        levels, approx_coeffs, detail_coeffs = self._multilevel_dwt(X, max_level)
+        coefficients = self._multilevel_dwt(X, max_level)
 
         # extract anomalies in each level
         window_sizes = np.array(
@@ -147,9 +138,7 @@ class DWT_MLEAD(BaseSeriesAnomalyDetector):
             dtype=np.int_,
         )
         coef_anomaly_counts = []
-        for x, level in zip(
-            _combine_alternating(detail_coeffs, approx_coeffs), levels.repeat(2, axis=0)
-        ):
+        for level, x in coefficients:
             w = window_sizes[level]
             windows = sliding_window_view(x, w)
 
@@ -166,12 +155,14 @@ class DWT_MLEAD(BaseSeriesAnomalyDetector):
 
     def _multilevel_dwt(
         self, X: np.ndarray, max_level: int
-    ) -> tuple[np.ndarray, list[np.ndarray], list[np.ndarray]]:
-        ls_ = np.arange(self.start_level - 1, max_level - 1, dtype=np.int_) + 1
-        as_, ds_ = multilevel_haar_transform(X, max_level - 1)
-        as_ = as_[self.start_level :]
-        ds_ = ds_[self.start_level - 1 :]
-        return ls_, as_, ds_
+    ) -> list[tuple[int, np.ndarray]]:
+        """Return the coefficients from start_level upwards with their level.
+
+        Level 0 is the series itself, so it has no detail coefficients.
+        """
+        approx, detail = multilevel_haar_transform(X, max_level - 1)
+        coefficients = [*enumerate(detail, start=1), *enumerate(approx)]
+        return [(level, x) for level, x in coefficients if level >= self.start_level]
 
     @staticmethod
     def _estimate_gaussian_likelihoods(x_windows: np.ndarray) -> np.ndarray:

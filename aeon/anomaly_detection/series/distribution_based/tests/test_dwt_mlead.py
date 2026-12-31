@@ -23,6 +23,23 @@ def test_dwt_mlead_output():
     assert 45 <= np.argmax(pred) <= 60
 
 
+def test_dwt_mlead_start_level_zero():
+    """Test that start_level=0 adds the series itself to the levels from 1."""
+    rng = check_random_state(seed=42)
+    series = rng.normal(size=(100,))
+    series[50:58] -= 5
+
+    ad = DWT_MLEAD(start_level=0)
+    levels = [(level, len(x)) for level, x in ad._multilevel_dwt(series[:64], 6)]
+    assert sorted(levels) == sorted(
+        [(0, 64)] + 2 * [(1, 32), (2, 16), (3, 8), (4, 4), (5, 2)]
+    )
+
+    pred = ad.predict(series)
+    assert pred.shape == (100,)
+    assert 45 <= np.argmax(pred) <= 60
+
+
 def test_dwt_mlead_incorrect_input():
     """Test DWT_MLEAD with incorrect input."""
     rng = check_random_state(seed=42)
