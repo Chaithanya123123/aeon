@@ -38,11 +38,10 @@ def multilevel_haar_transform(
             f"The level ({levels}) must be less than log_2(N) ({max_levels})."
         )
 
-    res_approx, res_detail = _haar_transform_iterative(x, levels)
+    res_approx, res_detail = _haar_transform_iterative(_as_floating(x), levels)
     return res_approx, res_detail
 
 
-@njit(cache=True, fastmath=True)
 def haar_transform(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Perform the discrete Haar wavelet transform on a given signal.
 
@@ -56,8 +55,13 @@ def haar_transform(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     Tuple[np.ndarray, np.ndarray]
         The approximate and detail coefficients.
     """
-    approx, detail = _haar_transform_iterative(x, levels=1)
+    approx, detail = _haar_transform_iterative(_as_floating(x), levels=1)
     return approx[-1], detail[-1]
+
+
+def _as_floating(x: np.ndarray) -> np.ndarray:
+    """Convert integers to float, as the coefficients take the dtype of the input."""
+    return x if np.issubdtype(x.dtype, np.floating) else x.astype(np.float64)
 
 
 @njit(cache=True, fastmath=True)

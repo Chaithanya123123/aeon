@@ -86,3 +86,16 @@ def test_multilevel_haar_transform():
     for i in range(2):
         assert_array_almost_equal(approx[i + 1], expected_approx[i + 1])
         assert_array_almost_equal(detail[i], expected_detail[i])
+
+
+def test_haar_transform_integer_input():
+    """Test that integer input gives the same coefficients as float input."""
+    x_int = np.array([1, 2, 3, 5, 8, 1, 0, 2])
+
+    approx, detail = haar_transform(x_int)
+    assert_array_almost_equal(approx, np.array([3, 8, 9, 2]) / np.sqrt(2))
+    assert_array_almost_equal(detail, np.array([-1, -2, 7, -2]) / np.sqrt(2))
+
+    approx, detail = multilevel_haar_transform(x_int, levels=2)
+    assert_array_almost_equal(approx[2], [5.5, 5.5])
+    assert_array_almost_equal(detail[1], [-2.5, 3.5])
